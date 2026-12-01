@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>トリビアクイズ 10問 制限時間付き</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes slide-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    .slide-in { animation: slide-in 0.3s ease-out forwards; }
+    @keyframes bounce-in { 0%{transform:scale(0.5);opacity:0} 60%{transform:scale(1.1)} 100%{transform:scale(1);opacity:1} }
+    .bounce-in { animation: bounce-in 0.4s ease-out forwards; }
+    .timer-ring { stroke-dasharray: 157; stroke-dashoffset: 0; transform-origin: center; transform: rotate(-90deg); transition: stroke 0.3s; }
+    .bar-fill { transition: width 0.6s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-950 via-slate-900 to-blue-950 text-white flex flex-col items-center justify-start p-4">
+  <header class="text-center mb-6 mt-4">
+    <h1 class="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-blue-300 to-cyan-300">トリビアクイズ</h1>
+    <p class="text-sm text-blue-400 mt-1">10問 制限時間付き</p>
+  </header>
+  <main class="w-full max-w-lg" id="app">
+    <div id="genreScreen">
+      <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 mb-4">
+        <h2 class="text-lg font-bold text-center mb-5 text-slate-200">ジャンルを選択</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <button id="g-science" onclick="selectGenre('science')" aria-label="科学ジャンルを選択" class="p-5 rounded-xl bg-gradient-to-br from-green-900/60 to-green-800/40 border border-green-700 hover:border-green-500 transition-all duration-200 text-center active:scale-95">
+            <div class="text-3xl mb-2">🔬</div><div class="font-bold text-green-200">科学</div><div class="text-xs text-green-400 mt-1">Science</div>
+          </button>
+          <button id="g-history" onclick="selectGenre('history')" aria-label="歴史ジャンルを選択" class="p-5 rounded-xl bg-gradient-to-br from-amber-900/60 to-amber-800/40 border border-amber-700 hover:border-amber-500 transition-all duration-200 text-center active:scale-95">
+            <div class="text-3xl mb-2">📜</div><div class="font-bold text-amber-200">歴史</div><div class="text-xs text-amber-400 mt-1">History</div>
+          </button>
+          <button id="g-geography" onclick="selectGenre('geography')" aria-label="地理ジャンルを選択" class="p-5 rounded-xl bg-gradient-to-br from-blue-900/60 to-blue-800/40 border border-blue-700 hover:border-blue-500 transition-all duration-200 text-center active:scale-95">
+            <div class="text-3xl mb-2">🌍</div><div class="font-bold text-blue-200">地理</div><div class="text-xs text-blue-400 mt-1">Geography</div>
+          </button>
+          <button id="g-popculture" onclick="selectGenre('popculture')" aria-label="ポップカルチャージャンルを選択" class="p-5 rounded-xl bg-gradient-to-br from-purple-900/60 to-purple-800/40 border border-purple-700 hover:border-purple-500 transition-all duration-200 text-center active:scale-95">
+            <div class="text-3xl mb-2">🎬</div><div class="font-bold text-purple-200">ポップカルチャー</div><div class="text-xs text-purple-400 mt-1">Pop Culture</div>
+          </button>
+        </div>
+      </div>
+      <div class="bg-slate-800/40 border border-slate-700 rounded-xl p-4 text-sm text-slate-400">
+        <div class="font-semibold text-slate-300 mb-2">ベストスコア</div>
+        <div id="bestScoreList" class="grid grid-cols-2 gap-1"></div>
+      </div>
+    </div>
+    <div id="quizScreen" class="hidden">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="text-xs text-slate-400 whitespace-nowrap"><span id="qNum" class="font-bold text-white">1</span>/10</div>
+        <div class="flex-1 bg-slate-700 rounded-full h-2" role="progressbar" aria-label="進捗" aria-valuemin="0" aria-valuemax="10">
+          <div id="progressBar" class="h-2 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 bar-fill" style="width:0%"></div>
+        </div>
+        <div id="genreBadge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-900 text-blue-200"></div>
+      </div>
+      <div class="flex justify-center mb-4">
+        <div class="relative w-20 h-20" role="timer" aria-label="残り時間">
+          <svg class="absolute inset-0 w-20 h-20" viewBox="0 0 60 60">
+            <circle cx="30" cy="30" r="25" fill="none" stroke="#1e293b" stroke-width="5"/>
+            <circle id="timerRing" class="timer-ring" cx="30" cy="30" r="25" fill="none" stroke="#3b82f6" stroke-width="5" stroke-linecap="round"/>
+          </svg>
+          <div class="absolute inset-0 flex items-center justify-center">
+            <span id="timerText" class="text-2xl font-black text-white">20</span>
+          </div>
+        </div>
+      </div>
+      <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-5 mb-4" id="questionCard">
+        <p id="questionText" class="text-base font-semibold text-white leading-relaxed"></p>
+      </div>
+      <div id="optionsGrid" class="grid grid-cols-1 gap-3" role="group" aria-label="回答選択肢"></div>
+    </div>
+    <div id="resultScreen" class="hidden">
+      <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 mb-4 text-center">
+        <div id="resultEmoji" class="text-5xl mb-3"></div>
+        <div id="resultTitle" class="text-2xl font-black mb-1"></div>
+        <div id="resultSubtitle" class="text-slate-400 text-sm mb-4"></div>
+        <div class="flex justify-center gap-6 mb-5">
+          <div class="text-center"><div id="finalScore" class="text-4xl font-black text-blue-300"></div><div class="text-xs text-slate-400">正解</div></div>
+          <div class="text-center"><div id="finalPercent" class="text-4xl font-black text-cyan-300"></div><div class="text-xs text-slate-400">正解率</div></div>
+          <div class="text-center"><div id="finalAvgTime" class="text-4xl font-black text-purple-300"></div><div class="text-xs text-slate-400">平均秒</div></div>
+        </div>
+        <div class="bg-slate-900/60 rounded-xl p-3 mb-4 text-left text-sm">
+          <div class="font-semibold text-slate-300 mb-1">ジャンル別結果</div>
+          <div id="genreBreakdown"></div>
+        </div>
+        <div id="newBestBanner" class="hidden bg-yellow-900/60 border border-yellow-600 rounded-xl p-3 mb-4 text-yellow-300 font-bold text-sm">🏆 新記録！</div>
+      </div>
+      <button onclick="backToGenre()" aria-label="ジャンル選択に戻る" class="w-full py-4 rounded-2xl font-black text-lg bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 transition-all duration-200 shadow-xl active:scale-95 mb-3">もう一度プレイ</button>
+      <div class="bg-slate-800/40 border border-slate-700 rounded-xl p-4">
+        <div class="font-semibold text-slate-300 mb-3 text-sm">解答一覧</div>
+        <div id="reviewList" class="space-y-2"></div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const QUESTIONS = {
+      science: [
+        {q:'光の速度として最も近いものはどれですか？',opts:['約30万 km/s','約3万 km/s','約3億 km/h','約30億 km/s'],a:0},
+        {q:'DNA の二重らせん構造を発見した科学者は誰ですか？',opts:['アインシュタイン','ワトソンとクリック','ニュートン','ダーウィン'],a:1},
+        {q:'人体で最も大きい臓器はどれですか？',opts:['心臓','肝臓','皮膚','脳'],a:2},
+        {q:'元素記号 "Au" は何の元素ですか？',opts:['銀','金','銅','アルミニウム'],a:1},
+        {q:'地球の大気の約78%を占める気体は何ですか？',opts:['酸素','二酸化炭素','窒素','アルゴン'],a:2},
+        {q:'太陽系で最大の惑星はどれですか？',opts:['土星','木星','天王星','海王星'],a:1},
+        {q:'pH7 は何を示しますか？',opts:['酸性','中性','アルカリ性','強酸性'],a:1},
+        {q:'光合成に必要でないものはどれですか？',opts:['光','二酸化炭素','水','酸素'],a:3},
+        {q:'電気抵抗の単位は何ですか？',opts:['ワット','オーム','ボルト','アンペア'],a:1},
+        {q:'ヒトの染色体は通常何本ですか？',opts:['23本','46本','48本','44本'],a:1},
+        {q:'水の化学式はどれですか？',opts:['H2O2','HO','H2O','H3O'],a:2},
+        {q:'アポロ11号が月に着陸したのは何年ですか？',opts:['1967年','1969年','1972年','1965年'],a:1},
+      ],
+      history: [
+        {q:'第二次世界大戦が終わったのは何年ですか？',opts:['1943年','1944年','1945年','1946年'],a:2},
+        {q:'フランス革命が始まった年はいつですか？',opts:['1776年','1789年','1793年','1800年'],a:1},
+        {q:'万里の長城を最初に大規模に建設した皇帝は誰ですか？',opts:['漢の武帝','秦の始皇帝','唐の太宗','明の永楽帝'],a:1},
+        {q:'ローマ帝国の初代皇帝は誰ですか？',opts:['カエサル','アウグストゥス','ネロ','ポンペイウス'],a:1},
+        {q:'ベルリンの壁が崩壊したのは何年ですか？',opts:['1987年','1988年','1989年','1991年'],a:2},
+        {q:'モナ・リザを描いたのは誰ですか？',opts:['ミケランジェロ','ラファエロ','レオナルド・ダ・ヴィンチ','ボッティチェリ'],a:2},
+        {q:'アメリカが独立したのは何年ですか？',opts:['1776年','1783年','1763年','1789年'],a:0},
+        {q:'江戸幕府を開いたのは誰ですか？',opts:['豊臣秀吉','徳川家康','織田信長','徳川秀忠'],a:1},
+        {q:'ナポレオン・ボナパルトはどの国の出身ですか？',opts:['フランス本土','コルシカ島','スペイン','ベルギー'],a:1},
+        {q:'ピラミッドはどの文明によって建てられましたか？',opts:['ローマ','ギリシャ','古代エジプト','メソポタミア'],a:2},
+        {q:'マグナ・カルタが署名されたのはいつですか？',opts:['1215年','1066年','1312年','1400年'],a:0},
+        {q:'オリンピックが最初に開催された古代の都市はどこですか？',opts:['アテネ','スパルタ','オリンピア','コリント'],a:2},
+      ],
+      geography: [
+        {q:'世界で最も長い川はどれですか？',opts:['アマゾン川','ミシシッピ川','ナイル川','コンゴ川'],a:2},
+        {q:'オーストラリアの首都はどこですか？',opts:['シドニー','メルボルン','ブリスベン','キャンベラ'],a:3},
+        {q:'世界最大の砂漠はどれですか？',opts:['サハラ砂漠','アラビア砂漠','南極大陸','ゴビ砂漠'],a:2},
+        {q:'マウント・エベレストはどこにありますか？',opts:['チベットのみ','ネパールのみ','ネパールとチベットの国境','インドとネパールの国境'],a:2},
+        {q:'アマゾン川が流れる国はどこですか？',opts:['コロンビア','ベネズエラ','ブラジル','アルゼンチン'],a:2},
+        {q:'ブラジルの公用語は何ですか？',opts:['スペイン語','ポルトガル語','英語','フランス語'],a:1},
+        {q:'アフリカで最も大きい国はどこですか？',opts:['コンゴ民主共和国','アルジェリア','スーダン','南アフリカ'],a:1},
+        {q:'バチカン市国はどの都市の中にありますか？',opts:['フィレンツェ','ナポリ','ローマ','ミラノ'],a:2},
+        {q:'カナダは世界で何番目に大きい国ですか？',opts:['1番目','2番目','3番目','4番目'],a:1},
+        {q:'日本で最も高い山はどれですか？',opts:['白山','富士山','立山','穂高岳'],a:1},
+        {q:'アイスランドの首都はどこですか？',opts:['レイキャビク','コペンハーゲン','ヘルシンキ','オスロ'],a:0},
+        {q:'マラッカ海峡が結ぶ海はどれですか？',opts:['インド洋と太平洋','太平洋と大西洋','インド洋と南シナ海','東シナ海と南シナ海'],a:2},
+      ],
+      popculture: [
+        {q:'「スター・ウォーズ」の最初の映画が公開されたのは何年ですか？',opts:['1975年','1977年','1979年','1980年'],a:1},
+        {q:'「ハリー・ポッター」シリーズを書いたのは誰ですか？',opts:['スティーヴン・キング','J.K.ローリング','トールキン','C.S.ルイス'],a:1},
+        {q:'ビートルズの出身地はどこですか？',opts:['ロンドン','マンチェスター','リバプール','バーミンガム'],a:2},
+        {q:'「タイタニック」（1997年映画）の監督は誰ですか？',opts:['スピルバーグ','ジェームズ・キャメロン','クリストファー・ノーラン','マイケル・ベイ'],a:1},
+        {q:'マリオブラザーズを最初に開発した会社はどこですか？',opts:['セガ','ソニー','任天堂','アタリ'],a:2},
+        {q:'マイケル・ジャクソンの「スリラー」が発売されたのは何年ですか？',opts:['1980年','1982年','1984年','1986年'],a:1},
+        {q:'「ゲーム・オブ・スローンズ」の原作者は誰ですか？',opts:['ジョージ・R・R・マーティン','ニール・ゲイマン','パトリック・ロスファス','ブランドン・サンダーソン'],a:0},
+        {q:'フォートナイトを開発したゲームスタジオはどこですか？',opts:['Valve','Blizzard','Epic Games','Riot Games'],a:2},
+        {q:'BTS はどの国のグループですか？',opts:['日本','中国','韓国','タイ'],a:2},
+        {q:'マーベル映画「アベンジャーズ」が最初に公開されたのは何年ですか？',opts:['2010年','2012年','2014年','2015年'],a:1},
+        {q:'ミッキーマウスが初めて登場した映画は何ですか？',opts:['蒸気船ウィリー','ファンタジア','白雪姫','ピノキオ'],a:0},
+        {q:'「ミュージカル・ハミルトン」の作曲者は誰ですか？',opts:['スティーヴン・ソンドハイム','リン＝マニュエル・ミランダ','アンドリュー・ロイド・ウェバー','ジョン・ケインダー'],a:1},
+      ]
+    };
+    const GENRE_LABELS = {
+      science:{name:'科学',emoji:'🔬'},
+      history:{name:'歴史',emoji:'📜'},
+      geography:{name:'地理',emoji:'🌍'},
+      popculture:{name:'ポップカルチャー',emoji:'🎬'}
+    };
+    let currentGenre='',questionQueue=[],currentQIndex=0,score=0,timerInterval=null,timeLeft=20,answered=false,answerTimes=[],questionStartTime=0,wrongAnswers=[];
+    function getBest(g){return parseInt(localStorage.getItem('tq_best_'+g)||'0');}
+    function saveBest(g,v){localStorage.setItem('tq_best_'+g,String(v));}
+    function renderBestScores(){
+      const list=document.getElementById('bestScoreList');
+      list.textContent='';
+      Object.keys(GENRE_LABELS).forEach(g=>{
+        const best=getBest(g),info=GENRE_LABELS[g];
+        const item=document.createElement('div');item.className='flex items-center gap-1';
+        const lbl=document.createElement('span');lbl.className='text-slate-400';lbl.textContent=info.emoji+' '+info.name+': ';
+        const val=document.createElement('span');val.className='font-bold text-white';val.textContent=best?best+'/10':'-';
+        item.appendChild(lbl);item.appendChild(val);list.appendChild(item);
+      });
+    }
+    function selectGenre(genre){
+      currentGenre=genre;
+      const pool=QUESTIONS[genre];
+      const shuffled=[...pool].sort(()=>Math.random()-0.5);
+      questionQueue=shuffled.slice(0,10);
+      currentQIndex=0;score=0;answerTimes=[];wrongAnswers=[];
+      const info=GENRE_LABELS[genre];
+      document.getElementById('genreBadge').textContent=info.emoji+' '+info.name;
+      showScreen('quizScreen');loadQuestion();
+    }
+    function loadQuestion(){
+      if(currentQIndex>=questionQueue.length){showResult();return;}
+      answered=false;timeLeft=20;questionStartTime=Date.now();
+      const q=questionQueue[currentQIndex];
+      document.getElementById('qNum').textContent=currentQIndex+1;
+      document.getElementById('progressBar').style.width=(currentQIndex/10*100)+'%';
+      document.getElementById('questionText').textContent=q.q;
+      const grid=document.getElementById('optionsGrid');
+      grid.textContent='';
+      const labels=['A','B','C','D'];
+      q.opts.forEach((opt,i)=>{
+        const btn=document.createElement('button');
+        btn.className='w-full text-left px-4 py-3 rounded-xl bg-slate-700/70 border border-slate-600 hover:bg-slate-600 hover:border-slate-400 font-medium text-sm flex items-center gap-3 transition-all duration-150 active:scale-95';
+        btn.setAttribute('aria-label','選択肢'+labels[i]+': '+opt);
+        const lbl=document.createElement('span');
+        lbl.className='w-7 h-7 rounded-lg bg-slate-600 flex items-center justify-center text-xs font-black text-slate-300 flex-shrink-0';
+        lbl.textContent=labels[i];
+        const txt=document.createElement('span');txt.textContent=opt;
+        btn.appendChild(lbl);btn.appendChild(txt);
+        btn.addEventListener('click',()=>selectAnswer(i,btn,q));
+        grid.appendChild(btn);
+      });
+      const card=document.getElementById('questionCard');
+      card.classList.remove('slide-in');void card.offsetWidth;card.classList.add('slide-in');
+      startTimer();
+    }
+    function startTimer(){
+      clearInterval(timerInterval);updateTimerUI();
+      timerInterval=setInterval(()=>{timeLeft--;updateTimerUI();if(timeLeft<=0){clearInterval(timerInterval);if(!answered)timeoutAnswer();}},1000);
+    }
+    function updateTimerUI(){
+      const text=document.getElementById('timerText'),ring=document.getElementById('timerRing');
+      text.textContent=timeLeft;
+      ring.style.strokeDashoffset=(1-timeLeft/20)*157;
+      if(timeLeft<=5){ring.style.stroke='#ef4444';text.className='text-2xl font-black text-red-400';}
+      else if(timeLeft<=10){ring.style.stroke='#f59e0b';text.className='text-2xl font-black text-amber-300';}
+      else{ring.style.stroke='#3b82f6';text.className='text-2xl font-black text-white';}
+    }
+    function selectAnswer(idx,btn,q){
+      if(answered)return;answered=true;clearInterval(timerInterval);
+      const elapsed=(Date.now()-questionStartTime)/1000;
+      answerTimes.push(Math.min(elapsed,20));
+      const isCorrect=idx===q.a;
+      const grid=document.getElementById('optionsGrid');
+      const btns=grid.querySelectorAll('button');
+      btns.forEach(b=>b.disabled=true);
+      btns.forEach((b,i)=>{
+        const lbl=b.querySelector('span:first-child');
+        if(i===q.a){
+          b.classList.add('bg-green-900/60','border-green-500');b.classList.remove('bg-slate-700/70','border-slate-600');
+          if(lbl){lbl.classList.add('bg-green-600','text-white');lbl.classList.remove('bg-slate-600','text-slate-300');}
+        }else if(i===idx&&!isCorrect){
+          b.classList.add('bg-red-900/60','border-red-500');b.classList.remove('bg-slate-700/70','border-slate-600');
+          if(lbl){lbl.classList.add('bg-red-600','text-white');lbl.classList.remove('bg-slate-600','text-slate-300');}
+        }
+      });
+      if(isCorrect)score++;
+      else wrongAnswers.push({q:q.q,correct:q.opts[q.a],yours:q.opts[idx]});
+      setTimeout(()=>{currentQIndex++;loadQuestion();},1200);
+    }
+    function timeoutAnswer(){
+      if(answered)return;answered=true;
+      const q=questionQueue[currentQIndex];
+      answerTimes.push(20);
+      wrongAnswers.push({q:q.q,correct:q.opts[q.a],yours:'タイムアウト'});
+      const btns=document.getElementById('optionsGrid').querySelectorAll('button');
+      btns.forEach(b=>b.disabled=true);
+      btns.forEach((b,i)=>{if(i===q.a){b.classList.add('bg-green-900/60','border-green-500');b.classList.remove('bg-slate-700/70','border-slate-600');}});
+      setTimeout(()=>{currentQIndex++;loadQuestion();},1200);
+    }
+    function showResult(){
+      clearInterval(timerInterval);showScreen('resultScreen');
+      const info=GENRE_LABELS[currentGenre];
+      const pct=Math.round(score/10*100);
+      const avgTime=answerTimes.length?(answerTimes.reduce((a,b)=>a+b,0)/answerTimes.length).toFixed(1):'0.0';
+      document.getElementById('finalScore').textContent=score+'/10';
+      document.getElementById('finalPercent').textContent=pct+'%';
+      document.getElementById('finalAvgTime').textContent=avgTime+'s';
+      let emoji='🎯',title='',subtitle='';
+      if(pct===100){emoji='🏆';title='完璧！';subtitle='全問正解！';}
+      else if(pct>=80){emoji='🌟';title='素晴らしい！';subtitle='高得点！';}
+      else if(pct>=60){emoji='👍';title='なかなか良い';subtitle='もう少しで高得点！';}
+      else if(pct>=40){emoji='📚';title='もう一息';subtitle='勉強して再挑戦！';}
+      else{emoji='💪';title='次は頑張ろう！';subtitle='諦めずに挑戦を！';}
+      document.getElementById('resultEmoji').textContent=emoji;
+      document.getElementById('resultTitle').textContent=title;
+      document.getElementById('resultSubtitle').textContent=subtitle;
+      const bd=document.getElementById('genreBreakdown');bd.textContent='';
+      const item=document.createElement('div');item.className='flex justify-between items-center';
+      const lbl=document.createElement('span');lbl.textContent=info.emoji+' '+info.name;
+      const val=document.createElement('span');val.className='font-bold text-white';val.textContent=score+'/10 ('+pct+'%)';
+      item.appendChild(lbl);item.appendChild(val);bd.appendChild(item);
+      const best=getBest(currentGenre);
+      if(score>best){saveBest(currentGenre,score);document.getElementById('newBestBanner').classList.remove('hidden');}
+      else document.getElementById('newBestBanner').classList.add('hidden');
+      const reviewList=document.getElementById('reviewList');reviewList.textContent='';
+      questionQueue.forEach((q,i)=>{
+        const wasWrong=wrongAnswers.find(w=>w.q===q.q);
+        const item2=document.createElement('div');item2.className='flex items-start gap-2 text-xs py-1 border-b border-slate-700/50';
+        const icon=document.createElement('span');icon.textContent=wasWrong?'❌':'✅';icon.className='flex-shrink-0 mt-0.5';
+        const col=document.createElement('div');
+        const qt=document.createElement('div');qt.className='text-slate-300 leading-relaxed';qt.textContent=(i+1)+'. '+q.q;
+        col.appendChild(qt);
+        if(wasWrong){const ans=document.createElement('div');ans.className='text-green-400 mt-0.5';ans.textContent='正解: '+wasWrong.correct;col.appendChild(ans);}
+        item2.appendChild(icon);item2.appendChild(col);reviewList.appendChild(item2);
+      });
+    }
+    function backToGenre(){showScreen('genreScreen');renderBestScores();}
+    function showScreen(id){['genreScreen','quizScreen','resultScreen'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));}
+    renderBestScores();
+  </script>
+</body>
+</html>
